@@ -1,22 +1,22 @@
 [package]
-name = "examine"
-version = "2.0.0"
+name = "examine" # TODO: Rename to cosmic-ext-examine if/when fully decided.
+version = "2.1.0"
 edition = "2024"
 
 [dependencies]
 etc-os-release = { git = "https://github.com/gifnksm/etc-os-release", features = ["url", "date"] }
 futures-util = "0.3"
 i18n-embed-fl = "0.10"
-itertools = "0.14"
+itertools = "0.15"
 env_logger = "0.11"
 log = "0.4"
-open = "5.3"
-rust-embed = "8.11.0"
-tokio = { version = "1.49", features = ["full"] }
+open = "5.4.5"
+rust-embed = "8.14.0"
+tokio = { version = "1.54.1", features = ["full"] }
 url = "2.5"
 
 [dependencies.i18n-embed]
-version = "0.14"
+version = "0.16"
 features = ["fluent-system", "desktop-requester"]
 
 [dependencies.libcosmic]

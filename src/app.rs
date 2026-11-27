@@ -15,7 +15,7 @@ use itertools::Itertools;
 use std::{collections::HashMap, fs, path::PathBuf, str::FromStr};
 use log::{error, warn};
 
-const REPOSITORY: &str = "https://github.com/cosmic-utils/examine";
+const REPOSITORY: &str = "https://code.cosmic-utils.org/sungsphinx/cosmic-ext-examine";
 
 pub struct AppModel {
     core: Core,
@@ -24,9 +24,12 @@ pub struct AppModel {
     nav: nav_bar::Model,
     key_binds: HashMap<menu::KeyBind, MenuAction>,
     config: Config,
+    flatpak: bool,
     lscpu: Option<String>,
     lspci: Option<String>,
     lsusb: Option<String>,
+    osrelease: Option<OsRelease>,
+    osrelease_error: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -60,6 +63,8 @@ impl Application for AppModel {
 
         let mut tasks = vec![];
 
+        let flatpak = PathBuf::from("/.flatpak-info").exists();
+
         let about = About::default()
             .name(fl!("app-title"))
             .icon(icon::from_name(Self::APP_ID))
@@ -75,19 +80,28 @@ impl Application for AppModel {
                 ),
             ])
             .developers([
-                (
-                    "Dexter Reed",
-                    "dreed4470@proton.me"
-                ),
-                (
-                    "Eduardo Flores",
-                    "edfloreshz@proton.me"
-                ),
-                (
-                    "Aaron Honeycutt",
-                    "aaronhoneycutt@protonmail.com"
-                )
+                ("Dexter Reed", "dreed4470@proton.me"),
+                ("Aaron Honeycutt", "aaronhoneycutt@protonmail.com"),
+                ("Eduardo Flores", "edfloreshz@gmail.com"),
+            ])
+            .translators([
+                ("David Carvalho (GitHub: carvalhods)", ""),
+                ("Dymkom", ""),
+                ("Feike (GitHub: phoekjelle)", ""),
+                ("ligenix", ""),
+                ("lorduskordus", ""),
+                ("Luna Jernberg (GitHub: bittin)", "droidbittin@gmail.com"),
+                ("Matei Pralea (GitHub: mateipralea)", ""),
+                ("therealmate", ""),
+                ("twlvnn", ""),
+                ("VandaLHJ", ""),
             ]);
+
+        // nav.insert()
+        //     .text(fl!("home"))
+        //     .data::<Page>(Page::Home)
+        //     .icon(icon::from_name("go-home-symbolic"))
+        //     .activate();
 
         nav.insert()
             .text(fl!("distribution"))
@@ -122,9 +136,12 @@ impl Application for AppModel {
                     Err((_errors, config)) => config,
                 })
                 .unwrap_or_default(),
+            flatpak: flatpak,
             lscpu: None,
             lspci: None,
             lsusb: None,
+            osrelease: None,
+            osrelease_error: None,
         };
 
         let lscpu_cmd = std::process::Command::new("lscpu").output();
@@ -150,6 +167,28 @@ impl Application for AppModel {
             app.lsusb = Some(fl!("error-occurred-with-msg", error = e.to_string()));
             error!("lsusb command failed: {}", e);
         }
+
+        app.osrelease = if flatpak {
+            match &fs::read_to_string("/run/host/os-release") {
+                Ok(fs_string) => Some(OsRelease::from_str(fs_string).unwrap()),
+                Err(err) => {
+                    app.osrelease_error = Some(err.to_string());
+                    None
+                }
+            }
+        } else {
+            match OsRelease::open() {
+                Ok(osrelease) => Some(osrelease),
+                Err(err) => {
+                    app.osrelease_error = Some(err.to_string());
+                    None
+                }
+            }
+        };
+
+        if app.osrelease.is_none() {
+            error!("failed to fetch os-release information (Flatpak: {}): {}", flatpak, app.osrelease_error.as_ref().unwrap())
+        };
 
         tasks.push(app.update_title());
 
@@ -184,52 +223,25 @@ impl Application for AppModel {
 
     fn view(&self) -> Element<'_, Self::Message> {
         let page = self.nav.data::<Page>(self.nav.active());
-        let is_flatpak = PathBuf::from("/.flatpak-info").exists();
         let spacing = theme::active().cosmic().spacing;
         let view_padding = [spacing.space_none, spacing.space_s, spacing.space_xxs, spacing.space_s];
 
         let content: Element<Self::Message> = match page {
+            // Some(Page::Home) => {
+            //     widget::text::title1(fl!("wip")).into()
+            // }
+
             Some(Page::Distribution) => {
-                let osrelease = if is_flatpak {
-                    // Regular os-release path in Flatpak returns runtime information instead.
-                    match &fs::read_to_string("/run/host/os-release") {
-                        Ok(fsstring) => {
-                            match OsRelease::from_str(fsstring) {
-                                Ok(osstring) => osstring,
-                                Err(error) => {
-                                    return widget::Dialog::new()
-                                        .title(fl!("error"))
-                                        .icon(widget::icon::from_name("dialog-error").size(64))
-                                        .body(error.to_string())
-                                        .width(Length::Fill)
-                                        .apply(widget::scrollable)
-                                        .into()
-                                }
-                            }
-                        }
-                        Err(error) => {
-                            return widget::Dialog::new()
-                                .title(fl!("error"))
-                                .icon(widget::icon::from_name("dialog-error").size(64))
-                                .body(error.to_string())
-                                .width(Length::Fill)
-                                .apply(widget::scrollable)
-                                .into()
-                        }
-                    }
+                let osrelease = if self.osrelease.is_some() {
+                    self.osrelease.as_ref().unwrap()
                 } else {
-                    match OsRelease::open() {
-                        Ok(osstring) => osstring,
-                        Err(error) => {
-                            return widget::Dialog::new()
-                                .title(fl!("error-occurred"))
-                                .icon(widget::icon::from_name("dialog-error").size(64))
-                                .body(error.to_string())
-                                .width(Length::Fill)
-                                .apply(widget::scrollable)
-                                .into()
-                        }
-                    }
+                    return widget::Dialog::new()
+                        .title(fl!("error"))
+                        .icon(widget::icon::from_name("dialog-error").size(64))
+                        .body(format!("Failed to fetch os-release information!\n\nFlatpak: {}\nVersion: {}\n\n{}", self.flatpak, env!("CARGO_PKG_VERSION"), self.osrelease_error.as_ref().unwrap()))
+                        .width(Length::Fill)
+                        .apply(widget::scrollable)
+                        .into();
                 };
 
                 let mut list = list_column();
@@ -426,6 +438,7 @@ impl Application for AppModel {
                     .height(Length::Fill)
                     .into()
             }
+
             Some(Page::Processor) => {
                 let Some(lscpu) = &self.lscpu else {
                     return widget::Dialog::new()
@@ -442,7 +455,7 @@ impl Application for AppModel {
                         return widget::Dialog::new()
                             .title(fl!("error"))
                             .icon(widget::icon::from_name("dialog-error").size(64))
-                            .body(lscpu_str)
+                            .body(format!("lscpu: {}", lscpu_str))
                             .width(Length::Fill)
                             .apply(widget::scrollable)
                             .into();
@@ -471,6 +484,7 @@ impl Application for AppModel {
                         .into();
                 }
             }
+
             Some(Page::PCIs) => {
                 let Some(lspci) = &self.lspci else {
                     return widget::Dialog::new()
@@ -487,7 +501,7 @@ impl Application for AppModel {
                         return widget::Dialog::new()
                             .title(fl!("error"))
                             .icon(widget::icon::from_name("dialog-error").size(64))
-                            .body(lspci_str)
+                            .body(format!("lspci: {}", lspci_str))
                             .width(Length::Fill)
                             .apply(widget::scrollable)
                             .into();
@@ -532,7 +546,7 @@ impl Application for AppModel {
                         return widget::Dialog::new()
                             .title(fl!("error"))
                             .icon(widget::icon::from_name("dialog-error").size(64))
-                            .body(lsusb_str)
+                            .body(format!("lsusb: {}", lsusb_str))
                             .width(Length::Fill)
                             .apply(widget::scrollable)
                             .into();
@@ -647,6 +661,7 @@ impl AppModel {
 
 /// The page to display in the application.
 pub enum Page {
+    // Home,
     Distribution,
     Processor,
     PCIs,

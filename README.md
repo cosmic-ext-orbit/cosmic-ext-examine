@@ -1,3 +1,8 @@
+> [!IMPORTANT]
+> Examine's repository is now hosted on the [COSMIC Orbit Forge](https://code.cosmic-utils.org/sungsphinx/cosmic-ext-examine)! The [GitHub repository](https://github.com/cosmic-ext-orbit/cosmic-ext-examine) currently serves as a mirror.
+>
+> Any issues/PRs must go to the [new repository](https://code.cosmic-utils.org/sungsphinx/cosmic-ext-examine).
+
 <div align="center">
   <br>
   <img src="res/icons/hicolor/scalable/apps/io.github.cosmic_utils.Examine.svg" width="150" />
